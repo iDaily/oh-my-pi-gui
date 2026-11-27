@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+### Added
+- Recall a user message from its bubble. The confirmation lists removed turns, journaled file restores, and irreversible actions before anything changes.
 ### Changed
 
 - Build and verify Apple Silicon and Intel installers automatically on release, with one update feed covering both architectures.

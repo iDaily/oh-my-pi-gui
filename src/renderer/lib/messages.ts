@@ -135,7 +135,7 @@ export async function forkSessionFromEntryInNewTab(
 }
 
 /** Locate a transcript message's entry in the active session tree (legacy rows carry no entryId). */
-async function resolveMessageEntryId(message: AgentMessage, rpc: Pick<TabRpc, "getSessionTree">): Promise<string> {
+export async function resolveMessageEntryId(message: AgentMessage, rpc: Pick<TabRpc, "getSessionTree">): Promise<string> {
 	let entryId = message.entryId;
 	if (!entryId) {
 		const response = await rpc.getSessionTree();
@@ -166,6 +166,23 @@ async function resolveMessageEntryId(message: AgentMessage, rpc: Pick<TabRpc, "g
 	}
 	if (!entryId) throw new Error("Could not locate this message in the active session tree");
 	return entryId;
+}
+
+export async function recallMessage(
+	message: AgentMessage,
+	rpc: Pick<TabRpc, "getSessionTree" | "recall">,
+	tabId = useTabsStore.getState().activeTabId,
+): Promise<{ cancelled: boolean; failed: number }> {
+	const entryId = await resolveMessageEntryId(message, rpc);
+	const result = await rpc.recall(entryId);
+	if (!result.success) throw new Error(result.error);
+	const data = result.data as { cancelled?: boolean; editorText?: string; editorImages?: ImageContent[]; failed?: unknown[] } | undefined;
+	if (data?.cancelled) return { cancelled: true, failed: 0 };
+	if (data?.editorText !== undefined) {
+		window.dispatchEvent(new CustomEvent("omp:fill-composer", { detail: { text: data.editorText, images: data.editorImages, tabId } }));
+	}
+	await (tabId ? hydrateTabSession(tabId) : hydrateSession());
+	return { cancelled: false, failed: data?.failed?.length ?? 0 };
 }
 
 /** Resolve legacy transcript messages through the active OMP session tree, then fork them. */

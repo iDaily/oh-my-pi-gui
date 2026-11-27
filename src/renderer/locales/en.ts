@@ -4353,6 +4353,16 @@ export const en: Record<string, string> = {
 	"advisor.status.no_model": "no model",
 	"chat.editFromHere": "Edit and resend from here",
 	"chat.editFromHereBusy": "Stop the current response to edit from here",
+	"chat.recallFromHere": "Recall this turn",
+	"chat.recallTitle": "Recall this turn?",
+	"chat.recallTurns": "This will remove {count} user turns and everything after them.",
+	"chat.recallFileLine": "{action} {path} (+{added}/-{removed})",
+	"chat.recallActionRestore": "Restore",
+	"chat.recallActionDelete": "Delete",
+	"chat.recallIrreversible": "These actions cannot be restored: {tools}",
+	"chat.recallConfirm": "Recall",
+	"chat.recallFailed": "Recall failed",
+	"chat.recallFileFailed": "The turn was recalled, but some files could not be restored.",
 
 	// Overview drawer tab
 	"overview.context.title": "Context",

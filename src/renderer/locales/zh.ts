@@ -4249,6 +4249,16 @@ export const zh: Record<string, string> = {
 	"advisor.status.no_model": "无可用模型",
 	"chat.editFromHere": "从这里编辑并重发",
 	"chat.editFromHereBusy": "停止当前回复后才能从这里编辑",
+	"chat.recallFromHere": "撤回这一轮",
+	"chat.recallTitle": "撤回这一轮？",
+	"chat.recallTurns": "将撤回 {count} 轮对话及其后的内容。",
+	"chat.recallFileLine": "{action} {path}（+{added}/-{removed}）",
+	"chat.recallActionRestore": "恢复",
+	"chat.recallActionDelete": "删除",
+	"chat.recallIrreversible": "这些操作无法恢复：{tools}",
+	"chat.recallConfirm": "撤回",
+	"chat.recallFailed": "撤回失败",
+	"chat.recallFileFailed": "对话已撤回，但部分文件无法恢复。",
 
 	// Overview drawer tab
 	"overview.context.title": "上下文",

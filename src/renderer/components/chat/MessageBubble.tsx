@@ -11,6 +11,7 @@ import {
 	RotateCw,
 	Square,
 	Terminal,
+	Undo2,
 } from "lucide-react";
 import type { MouseEvent, ReactNode } from "react";
 import { memo, useLayoutEffect, useRef, useState } from "react";
@@ -21,7 +22,7 @@ import { describeProviderError, isCyberPolicyError } from "../../lib/errors";
 import { copyText, cx, formatClock, formatTokens } from "../../lib/format";
 import { useT } from "../../lib/i18n";
 import { MarkdownRenderer } from "../../lib/markdown";
-import { editFromMessage, forkSessionFromMessageInNewTab, isRenderableMessageText } from "../../lib/messages";
+import { editFromMessage, forkSessionFromMessageInNewTab, isRenderableMessageText, recallMessage, resolveMessageEntryId } from "../../lib/messages";
 import { extractModelMentions, type ModelMentionChip } from "../../lib/model-mentions";
 import { PREVIEW_SCROLL_LG } from "../../lib/preview";
 import { useTabRpc } from "../../lib/tab-rpc";
@@ -33,6 +34,7 @@ import { toolEntryKey } from "../../stores/tools";
 import { useUiStore } from "../../stores/ui";
 import { CollapseButton } from "../common/Collapse";
 import { FileAttachmentCard } from "../common/FileAttachmentCard";
+import { ConfirmDialog } from "../common/ConfirmDialog";
 import { ZoomableImage } from "../common/ImageViewer";
 import { TechnicalDetails } from "../common/TechnicalDetails";
 import { type RunningIndicator, ToolCard } from "../tools/ToolCard";
@@ -416,6 +418,13 @@ export const MessageBubble = memo(function MessageBubble({
 	const tabId = useRuntimeTabId();
 	const [copied, setCopied] = useState(false);
 	const [branching, setBranching] = useState(false);
+	const [recallOpen, setRecallOpen] = useState(false);
+	const [recallBusy, setRecallBusy] = useState(false);
+	const [recallPlan, setRecallPlan] = useState<{
+		turns: number;
+		files: Array<{ path: string; action: string; added: number; removed: number }>;
+		warnings: Array<{ tool: string }>;
+	} | null>(null);
 	const switchPending = useSessionStore(state => state.switchPending !== null);
 	const isStreaming = useSessionStore(state => state.isStreaming);
 	// A subagent page: copy stays, edit and branch would act on the main session.
@@ -504,6 +513,33 @@ export const MessageBubble = memo(function MessageBubble({
 			setBranching(false);
 		}
 	};
+	const openRecall = async () => {
+		setRecallBusy(true);
+		try {
+			const entryId = await resolveMessageEntryId(message, rpc);
+			const preview = await rpc.recallPreview(entryId);
+			if (!preview.success) throw new Error(preview.error);
+			setRecallPlan(preview.data as NonNullable<typeof recallPlan>);
+			setRecallOpen(true);
+		} catch (cause) {
+			toast({ variant: "error", title: t("chat.recallFailed"), message: String(cause) });
+		} finally {
+			setRecallBusy(false);
+		}
+	};
+	const confirmRecall = async () => {
+		setRecallBusy(true);
+		try {
+			const outcome = await recallMessage(message, rpc, tabId);
+			if (!outcome.cancelled && outcome.failed > 0) toast({ variant: "warning", message: t("chat.recallFileFailed") });
+			if (!outcome.cancelled) setRecallOpen(false);
+		} catch (cause) {
+			toast({ variant: "error", title: t("chat.recallFailed"), message: String(cause) });
+		} finally {
+			setRecallBusy(false);
+		}
+	};
+
 
 	if (isUser) {
 		const userImages = userMentions.blocks.filter((block): block is ImageContent => block.type === "image");
@@ -599,6 +635,42 @@ export const MessageBubble = memo(function MessageBubble({
 							<Pencil size={13} />
 						</button>
 					)}
+					{!isSteering && !readOnly && (
+						<button
+							type="button"
+							onClick={() => void openRecall()}
+							disabled={recallBusy || switchPending || isStreaming}
+							aria-label={t("chat.recallFromHere")}
+							title={t("chat.recallFromHere")}
+							className="omp-pressable flex h-6 w-6 items-center justify-center rounded-md text-[var(--omp-dim)] hover:bg-[var(--omp-selected-bg)] hover:text-[var(--omp-text)] disabled:cursor-not-allowed disabled:opacity-50"
+						>
+							<Undo2 size={13} />
+						</button>
+					)}
+					<ConfirmDialog
+						open={recallOpen}
+						title={t("chat.recallTitle")}
+						busy={recallBusy}
+						confirmLabel={t("chat.recallConfirm")}
+						message={[
+							t("chat.recallTurns", { count: recallPlan?.turns ?? 0 }),
+							...(recallPlan?.files.map(file =>
+								t("chat.recallFileLine", {
+									action: file.action === "delete" ? t("chat.recallActionDelete") : t("chat.recallActionRestore"),
+									path: file.path,
+									added: file.added,
+									removed: file.removed,
+								}),
+							) ?? []),
+						].join("\n")}
+						warning={
+							recallPlan?.warnings.length
+								? t("chat.recallIrreversible", { tools: recallPlan.warnings.map(warning => warning.tool).join(", ") })
+								: undefined
+						}
+						onConfirm={() => void confirmRecall()}
+						onCancel={() => setRecallOpen(false)}
+					/>
 					{!readOnly && (
 						<button
 							type="button"

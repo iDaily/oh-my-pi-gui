@@ -4228,6 +4228,16 @@ export const th: Record<string, string> = {
 	"advisor.status.no_model": "ไม่มีโมเดล",
 	"chat.editFromHere": "แก้ไขและส่งใหม่จากตรงนี้",
 	"chat.editFromHereBusy": "หยุดการตอบปัจจุบันเพื่อแก้ไขจากตรงนี้",
+	"chat.recallFromHere": "ย้อนรอบนี้",
+	"chat.recallTitle": "ย้อนรอบนี้?",
+	"chat.recallTurns": "จะลบ {count} รอบของผู้ใช้และทุกอย่างหลังจากนั้น",
+	"chat.recallFileLine": "{action} {path} (+{added}/-{removed})",
+	"chat.recallActionRestore": "คืนค่า",
+	"chat.recallActionDelete": "ลบ",
+	"chat.recallIrreversible": "การกระทำเหล่านี้คืนค่าไม่ได้: {tools}",
+	"chat.recallConfirm": "ย้อนกลับ",
+	"chat.recallFailed": "ย้อนกลับไม่สำเร็จ",
+	"chat.recallFileFailed": "ย้อนบทสนทนาแล้ว แต่คืนค่าไฟล์บางไฟล์ไม่ได้",
 
 	// Overview drawer tab
 	"overview.context.title": "บริบท",

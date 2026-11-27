@@ -4187,6 +4187,16 @@ export const ru: Record<string, string> = {
 	"advisor.status.no_model": "нет модели",
 	"chat.editFromHere": "Изменить и отправить заново отсюда",
 	"chat.editFromHereBusy": "Останови текущий ответ, чтобы изменить отсюда",
+	"chat.recallFromHere": "Откатить этот ход",
+	"chat.recallTitle": "Откатить этот ход?",
+	"chat.recallTurns": "Будет удалено {count} ходов пользователя и всё после них.",
+	"chat.recallFileLine": "{action} {path} (+{added}/-{removed})",
+	"chat.recallActionRestore": "Восстановить",
+	"chat.recallActionDelete": "Удалить",
+	"chat.recallIrreversible": "Эти действия нельзя восстановить: {tools}",
+	"chat.recallConfirm": "Откатить",
+	"chat.recallFailed": "Не удалось откатить",
+	"chat.recallFileFailed": "Ход откатили, но некоторые файлы не удалось восстановить.",
 
 	// Overview drawer tab
 	"overview.context.title": "Контекст",

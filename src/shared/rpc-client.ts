@@ -9,6 +9,8 @@ import type {
 	RpcDebugParams,
 	RpcMcpServerInput,
 	RpcMemoryEdit,
+	RpcRecallPlan,
+	RpcRecallResult,
 	RpcResponse,
 	RpcSecurityDispositionStatus,
 	RpcSecurityTargetInput,
@@ -141,6 +143,8 @@ export function createSessionRpcClient(transport: RpcTransport): SessionRpcClien
 		switchLeaf: (entryId: string, options?: { summarize?: boolean; customInstructions?: string }) =>
 			rpcCommand({ type: "switch_leaf", entryId, ...options }),
 		resumeAfterAskReanswer: () => rpcCommand({ type: "resume_after_ask_reanswer" }),
+		recallPreview: (entryId: string) => rpcCommand({ type: "recall_preview", entryId }),
+		recall: (entryId: string) => rpcCommand({ type: "recall", entryId }, 600_000),
 		getCommandArgCompletions: (command: string, prefix: string) =>
 			rpcCommand({ type: "get_command_arg_completions", command, prefix }),
 		mcpAdd: (name: string, config: RpcMcpServerInput, scope?: "user" | "project") =>

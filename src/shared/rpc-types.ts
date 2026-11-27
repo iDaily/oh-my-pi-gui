@@ -78,6 +78,8 @@ export type RpcCommand =
 	| { id?: string; type: "switch_session"; sessionPath: string; provider?: string; modelId?: string }
 	| { id?: string; type: "branch"; entryId: string }
 	| { id?: string; type: "fork" }
+	| { id?: string; type: "recall_preview"; entryId: string }
+	| { id?: string; type: "recall"; entryId: string }
 	| { id?: string; type: "get_branch_messages" }
 	| { id?: string; type: "get_config_warnings" }
 	| { id?: string; type: "get_advisor_status" }
@@ -2622,6 +2624,28 @@ export interface RpcSwitchLeafResult {
 	editorImages?: ImageContent[];
 	activeLeafId?: string;
 	askReanswerCommitted?: boolean;
+}
+
+export interface RpcRecallFileAction {
+	path: string;
+	action: "restore" | "delete";
+	added: number;
+	removed: number;
+}
+
+export interface RpcRecallPlan {
+	entryId: string;
+	turns: number;
+	files: RpcRecallFileAction[];
+	warnings: Array<{ tool: string; summary: string }>;
+}
+
+export interface RpcRecallResult {
+	cancelled: boolean;
+	plan: RpcRecallPlan;
+	editorText?: string;
+	restored: RpcRecallFileAction[];
+	failed: Array<{ path: string; error: string }>;
 }
 
 /** Lightweight metadata of one Claude/Codex session offered for import. */

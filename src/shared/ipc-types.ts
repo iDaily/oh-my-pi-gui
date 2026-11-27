@@ -1377,6 +1377,8 @@ export interface OmpApi {
 		forkFrom(entryId: string): Promise<RpcResponse>;
 		switchLeaf(entryId: string, options?: { summarize?: boolean; customInstructions?: string }): Promise<RpcResponse>;
 		resumeAfterAskReanswer(): Promise<RpcResponse>;
+		recallPreview(entryId: string): Promise<RpcResponse>;
+		recall(entryId: string): Promise<RpcResponse>;
 		getCommandArgCompletions(command: string, prefix: string): Promise<RpcResponse>;
 		mcpAdd(name: string, config: RpcMcpServerInput, scope?: "user" | "project"): Promise<RpcResponse>;
 		mcpTest(probe: { name?: string; config?: RpcMcpServerInput }): Promise<RpcResponse>;
