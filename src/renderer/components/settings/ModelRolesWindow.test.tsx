@@ -147,6 +147,44 @@ describe("ModelRolesWindow", () => {
 		expect(groups[2]?.querySelector('[role="option"]')?.textContent).toContain("openai-codex/gpt");
 	});
 
+	it("lists a provider's candidates by name and leaves provider groups in first-seen order", async () => {
+		const roles = [
+			{
+				...ROLES[0],
+				candidates: [
+					{ provider: "zeta", id: "m-mid", name: "Mid", kind: "chat" },
+					{ provider: "zeta", id: "m-b", name: "Alpha", kind: "chat" },
+					{ provider: "zeta", id: "m-a", name: "Alpha", kind: "chat" },
+					{ provider: "alpha", id: "zulu", name: "Zulu", kind: "chat" },
+				],
+			},
+		];
+		installRpc(async () => ({ success: true, data: { roles } }));
+		useSessionStore.getState().setStatus("ready", "/repo");
+		useUiStore.getState().openModelRoles();
+
+		await mount(<ModelRolesWindow />);
+
+		const trigger = [...document.body.querySelectorAll("button")].find(
+			button => button.getAttribute("aria-label") === "Model for Default",
+		);
+		await act(async () => trigger?.click());
+
+		const groups = [...(document.body.querySelector('[role="listbox"]')?.querySelectorAll('[role="group"]') ?? [])];
+		expect(groups.map(group => group.getAttribute("aria-label"))).toEqual(["zeta", "alpha"]);
+		const options = [...(groups[0]?.querySelectorAll('[role="option"]') ?? [])];
+		expect(options.map(option => option.querySelector("span")?.textContent?.trim())).toEqual([
+			"Alpha",
+			"Alpha",
+			"Mid",
+		]);
+		expect(options.map(option => option.querySelectorAll("span")[1]?.textContent?.trim())).toEqual([
+			"zeta/m-a",
+			"zeta/m-b",
+			"zeta/m-mid",
+		]);
+	});
+
 	it("says why the list cannot refresh instead of claiming no roles are configured", async () => {
 		const { getModelRoles } = installRpc();
 		// No ready sidecar: the read never happens, which is a different answer

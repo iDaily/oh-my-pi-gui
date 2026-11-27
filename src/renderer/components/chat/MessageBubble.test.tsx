@@ -77,6 +77,29 @@ describe("MessageBubble tool messages", () => {
 		).toBe("");
 	});
 
+	it("shows a tool result image beside the collapsed card", async () => {
+		useToolsStore.getState().hydrateMessages([
+			assistantMessage,
+			{
+				...toolResultMessage,
+				content: [{ type: "image", data: "AQID", mimeType: "image/png" }],
+			},
+		]);
+		const container = document.createElement("div");
+		document.body.appendChild(container);
+		const root = createRoot(container);
+		await act(async () => {
+			root.render(
+				<I18nProvider>
+					<MessageBubble message={assistantMessage} />
+				</I18nProvider>,
+			);
+		});
+		expect(container.querySelector("img")?.getAttribute("src")).toBe("data:image/png;base64,AQID");
+		await act(async () => root.unmount());
+		container.remove();
+	});
+
 	it("shows edited files for freeform edit calls in collapsed headers", () => {
 		const message: AgentMessage = {
 			role: "assistant",

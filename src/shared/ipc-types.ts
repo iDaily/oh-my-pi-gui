@@ -1487,6 +1487,7 @@ export interface OmpApi {
 		getMemoryActivity(cwd?: string): Promise<RpcResponse>;
 		editMemory(edit: RpcMemoryEdit, cwd?: string): Promise<RpcResponse>;
 		updateMemory(cwd?: string, minIdleMinutes?: number): Promise<RpcResponse>;
+		listMnemopiMemories(cwd?: string, limit?: number, before?: string): Promise<RpcResponse>;
 		getSecurityDashboard(): Promise<RpcResponse>;
 		getSecurityScan(scanId: string): Promise<RpcResponse>;
 		securityStart(target: RpcSecurityTargetInput): Promise<RpcResponse>;

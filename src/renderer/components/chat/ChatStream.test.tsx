@@ -292,6 +292,12 @@ describe("streaming transcript visibility", () => {
 			),
 		).toBe(true);
 	});
+
+	it("shows an image-only turn as soon as the image block closes", () => {
+		expect(hasStreamingTranscriptContent(shell, "", "", new Map(), [{ type: "image", data: "AQID", mimeType: "image/png" }])).toBe(
+			true,
+		);
+	});
 });
 
 describe("virtual transcript identity", () => {

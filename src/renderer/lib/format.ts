@@ -3,6 +3,7 @@
  */
 
 import { languageDetails } from "../../shared/languages";
+import type { ImageContent } from "../../shared/rpc-types";
 import { truncateMiddle } from "../../shared/text";
 import { parseAnsi } from "./ansi";
 import { getCurrentLanguage, translate } from "./i18n";
@@ -344,6 +345,22 @@ export function extractImageDataUrls(value: unknown): string[] {
  */
 export function extractImageDataUrl(value: unknown): string | null {
 	return collectImageDataUrls(value, SINGLE_IMAGE_KEYS)[0] ?? null;
+}
+
+const DATA_URL_RE = /^data:([^;,]+);base64,(.*)$/s;
+
+/** Image content blocks a tool result can show beside its collapsed card. */
+export function extractImageContents(value: unknown): ImageContent[] {
+	const images: ImageContent[] = [];
+	const seen = new Set<string>();
+	for (const src of extractImageDataUrls(value)) {
+		if (seen.has(src)) continue;
+		seen.add(src);
+		const match = DATA_URL_RE.exec(src);
+		if (!match?.[1] || match[2] === undefined) continue;
+		images.push({ type: "image", mimeType: match[1], data: match[2] });
+	}
+	return images;
 }
 
 /** Copy text to the clipboard (Chromium renderer). Resolves true on success. */

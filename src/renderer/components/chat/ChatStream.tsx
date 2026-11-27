@@ -18,7 +18,7 @@ import {
 	X,
 } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import type { RpcQueuedMessage } from "../../../shared/rpc-types";
+import type { ImageContent, RpcQueuedMessage } from "../../../shared/rpc-types";
 import { useDisplayPreference } from "../../lib/display-preferences";
 import { describeError, describeProviderError } from "../../lib/errors";
 import { cx, formatClock } from "../../lib/format";
@@ -62,10 +62,11 @@ import {
 	summarizeTurnChanges,
 	type TurnChangeSummary,
 	tabAwaitsTranscript,
+	toolResultImages,
 } from "./chat-stream-utils";
 import { ExecutionGroup } from "./ExecutionGroup";
 import { InlineAskCard } from "./InlineAskCard";
-import { MessageBubble } from "./MessageBubble";
+import { InlineImage, MessageBubble } from "./MessageBubble";
 import { StreamingText } from "./StreamingText";
 import { ThinkingBlock } from "./ThinkingBlock";
 import { TranscriptFindBar } from "./TranscriptFindBar";
@@ -109,6 +110,7 @@ function SessionTranscript({ footer }: { footer?: ReactNode }) {
 	const streamingMessage = useMessagesStore(s => s.streamingMessage);
 	const hasStreamingText = useMessagesStore(s => isRenderableMessageText(s.streamingText));
 	const hasStreamingThinking = useMessagesStore(s => isRenderableMessageText(s.streamingThinking));
+	const hasStreamingImages = useMessagesStore(s => s.streamingImages.length > 0);
 	// Primitive-valued selector: the tools store replaces the whole Map on
 	// every tool event (including high-frequency partial results), so
 	// subscribing to the map itself re-rendered the whole transcript window
@@ -199,6 +201,7 @@ function SessionTranscript({ footer }: { footer?: ReactNode }) {
 		streamingMessage != null &&
 		(hasStreamingText ||
 			hasStreamingThinking ||
+			hasStreamingImages ||
 			isVisibleTranscriptMessage(streamingMessage) ||
 			hasLiveToolsForStream);
 
@@ -955,6 +958,17 @@ function SessionTranscript({ footer }: { footer?: ReactNode }) {
 	);
 }
 
+function ReplyImages({ images }: { images: readonly ImageContent[] }) {
+	if (images.length === 0) return null;
+	return (
+		<div className="mt-2 flex flex-wrap gap-2">
+			{images.map((image, index) => (
+				<InlineImage key={`${index}:${image.mimeType}:${image.data.length}`} image={image} />
+			))}
+		</div>
+	);
+}
+
 function ProcessGroup({
 	expanded,
 	onExpandedChange,
@@ -964,6 +978,12 @@ function ProcessGroup({
 	onExpandedChange: (expanded: boolean) => void;
 	row: Extract<HistoryRow, { kind: "process" }>;
 }) {
+	const activeTools = useToolsStore(s => s.activeTools);
+	const images = useMemo(() => {
+		const collected: ImageContent[] = [];
+		for (const id of row.toolCallIds) collected.push(...toolResultImages(activeTools.get(id)));
+		return collected;
+	}, [activeTools, row.toolCallIds]);
 	return (
 		<div className="ps-(--omp-editorial-inset) pe-(--omp-editorial-edge) py-2">
 			<ExecutionGroup
@@ -988,6 +1008,7 @@ function ProcessGroup({
 					))}
 				</div>
 			</ExecutionGroup>
+			<ReplyImages images={images} />
 		</div>
 	);
 }
@@ -1006,6 +1027,7 @@ export function StreamingRows({
 }) {
 	const streamingMessage = useMessagesStore(s => s.streamingMessage);
 	const streamingThinking = useMessagesStore(s => s.streamingThinking);
+	const streamingImages = useMessagesStore(s => s.streamingImages);
 	const hasText = useMessagesStore(s => isRenderableMessageText(s.streamingText));
 	// Full-map subscription is intentional here: this ONE live row legitimately
 	// watches the whole active set (it renders every pending/running card).
@@ -1030,6 +1052,12 @@ export function StreamingRows({
 		if (entry.status !== "pending" && entry.status !== "running") continue;
 		if (entry.startTime < streamStart) continue;
 		liveTools.push({ id, entry });
+	}
+	const finishedImages: ImageContent[] = [];
+	for (const [id, entry] of activeTools) {
+		if (contentIds.has(id)) continue;
+		if (entry.startTime < streamStart) continue;
+		finishedImages.push(...toolResultImages(entry));
 	}
 
 	const hasThinking = isRenderableMessageText(streamingThinking);
@@ -1111,6 +1139,12 @@ export function StreamingRows({
 		</>
 	);
 
+	const toolImages = [
+		...finishedImages,
+		...toolCalls.flatMap(block => toolResultImages(activeTools.get(toolEntryKey(block)))),
+		...streamingImages,
+	];
+
 	if (transcriptDetail === "full") {
 		return (
 			<div className={cx("omp-streaming-turn group flex px-6", turnClass)}>
@@ -1120,6 +1154,7 @@ export function StreamingRows({
 				    ThinkingBlock reads itself when live. */}
 					{hasThinking ? <ThinkingBlock live /> : null}
 					{toolCards}
+					<ReplyImages images={toolImages} />
 					<StreamingText />
 				</div>
 			</div>
@@ -1143,6 +1178,7 @@ export function StreamingRows({
 						</div>
 					</ExecutionGroup>
 				) : null}
+				<ReplyImages images={toolImages} />
 				<div className={hasProcess ? "mt-1" : undefined}>
 					<StreamingText />
 				</div>

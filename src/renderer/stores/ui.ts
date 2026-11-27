@@ -9,7 +9,9 @@ import {
 	readPrepaintCompactDensity,
 	readPrepaintFontSize,
 	readPrepaintThemeMode,
+	readPrepaintWorkingGlow,
 	type ThemeMode,
+	type WorkingGlow,
 } from "../lib/theme";
 import type { CustomThemeSelection } from "../lib/themes";
 import { useTabsStore } from "./tabs";
@@ -75,6 +77,8 @@ export type DockCardId = "todo" | "plan" | "agents";
 export type TranscriptDetail = "compact" | "full";
 /** Chat transcript & composer reading-column width (Discussion #53). */
 export type ChatWidth = "standard" | "wide" | "full";
+/** Composer border light while the agent works. */
+export type { WorkingGlow };
 /** Chip size on the tab strip (Settings → GUI → Tab bar). */
 export type TabWidth = "compact" | "default" | "wide";
 /** One scrolling row of tabs, or up to three wrapped rows. */
@@ -216,6 +220,8 @@ interface UiStore {
 	transcriptDetail: TranscriptDetail;
 	/** Reading-column width for the chat transcript and composer (standard, wide, or fluid full width). */
 	chatWidth: ChatWidth;
+	/** Border light while the agent works: a single accent arc, or a multicolor intelligence glow. */
+	workingGlow: WorkingGlow;
 	tabWidth: TabWidth;
 	tabRows: TabRows;
 	/** Where plain left-clicks on http(s) links open: built-in browser panel or system browser (#65). */
@@ -359,6 +365,7 @@ interface UiStore {
 	setSidebarQuotas: (enabled: boolean) => void;
 	setTranscriptDetail: (detail: TranscriptDetail) => void;
 	setChatWidth: (width: ChatWidth) => void;
+	setWorkingGlow: (glow: WorkingGlow) => void;
 	setTabWidth: (width: TabWidth) => void;
 	setTabRows: (rows: TabRows) => void;
 	setLinkOpenMode: (mode: LinkOpenMode) => void;
@@ -417,6 +424,7 @@ export const useUiStore = create<UiStore>()((set, get) => ({
 	confirmSessionDelete: true,
 	transcriptDetail: "compact",
 	chatWidth: readPrepaintChatWidth(),
+	workingGlow: readPrepaintWorkingGlow(),
 	tabWidth: "default",
 	tabRows: "single",
 	linkOpenMode: "panel",
@@ -703,6 +711,7 @@ export const useUiStore = create<UiStore>()((set, get) => ({
 	setSidebarQuotas: enabled => set({ sidebarQuotas: enabled }),
 	setTranscriptDetail: detail => set({ transcriptDetail: detail }),
 	setChatWidth: width => set({ chatWidth: width }),
+	setWorkingGlow: glow => set({ workingGlow: glow }),
 	setTabWidth: width => set({ tabWidth: width }),
 	setTabRows: rows => set({ tabRows: rows }),
 	setLinkOpenMode: mode => set({ linkOpenMode: mode }),

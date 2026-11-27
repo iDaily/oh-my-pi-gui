@@ -326,6 +326,7 @@ export function SettingsWindow() {
 	const confirmSessionDelete = useUiStore(state => state.confirmSessionDelete);
 	const transcriptDetail = useUiStore(state => state.transcriptDetail);
 	const chatWidth = useUiStore(state => state.chatWidth);
+	const workingGlow = useUiStore(state => state.workingGlow);
 	const tabWidth = useUiStore(state => state.tabWidth);
 	const tabRows = useUiStore(state => state.tabRows);
 	const linkOpenMode = useUiStore(state => state.linkOpenMode);
@@ -603,6 +604,9 @@ export function SettingsWindow() {
 	};
 	const applyChatWidth = (next: typeof chatWidth) => {
 		void saveGuiPreference("chatWidth", next, () => setChatWidth(next));
+	};
+	const applyWorkingGlow = (next: typeof workingGlow) => {
+		void saveGuiPreference("workingGlow", next, () => useUiStore.getState().setWorkingGlow(next));
 	};
 	const applyDisplayPreference = (key: "compactDensity" | "colorBlindMode" | "followAgentTheme", value: boolean) => {
 		return saveGuiPreference(key, value, () => useUiStore.setState({ [key]: value }));
@@ -1333,6 +1337,32 @@ export function SettingsWindow() {
 																	},
 																]}
 																value={chatWidth}
+															/>
+														</div>
+
+														<div>
+															<SegmentedField
+																id="setting-gui-workingGlow"
+																label={t("settings.gui.workingGlow")}
+																onChange={applyWorkingGlow}
+																options={[
+																	{
+																		value: "accent",
+																		label: t("settings.gui.workingGlow.accent"),
+																		description: t("settings.gui.workingGlow.accentDesc"),
+																	},
+																	{
+																		value: "spectrum",
+																		label: t("settings.gui.workingGlow.spectrum"),
+																		description: t("settings.gui.workingGlow.spectrumDesc"),
+																	},
+																	{
+																		value: "intelligence",
+																		label: t("settings.gui.workingGlow.intelligence"),
+																		description: t("settings.gui.workingGlow.intelligenceDesc"),
+																	},
+																]}
+																value={workingGlow}
 															/>
 														</div>
 

@@ -79,6 +79,36 @@ describe("StreamingText presentation", () => {
 		expect(turn?.querySelector(".omp-streaming-tail")?.textContent).toContain("Live answer");
 	});
 
+	it("shows a tool image outside the collapsed execution group", async () => {
+		const started = Date.parse("2026-08-22T00:00:00Z");
+		useMessagesStore.setState({
+			streamingMessage: { role: "assistant", content: [], timestamp: "2026-08-22T00:00:00Z" },
+		});
+		useToolsStore.setState({
+			activeTools: new Map([
+				[
+					"call-image",
+					{
+						toolName: "generate_image",
+						args: { prompt: "a chart" },
+						status: "done",
+						partialResult: null,
+						streamingArgs: "",
+						result: { content: [{ type: "image", data: "AQID", mimeType: "image/png" }], details: {} },
+						isError: false,
+						startTime: started,
+						endTime: started + 1,
+					},
+				],
+			]),
+		});
+		await mount("", <StreamingRows expanded={false} onExpandedChange={() => {}} />);
+
+		const image = container.querySelector(".omp-streaming-turn img");
+		expect(image?.getAttribute("src")).toBe("data:image/png;base64,AQID");
+		expect(container.querySelector(".omp-collapse img")).toBeNull();
+	});
+
 	it("coalesces multiple incoming prefixes into one visible animation frame", async () => {
 		await mount("A");
 

@@ -1,5 +1,5 @@
 import { createStore } from "zustand/vanilla";
-import type { AgentMessage, AgentSessionEvent, MessagesPage } from "../../shared/rpc-types";
+import type { AgentMessage, AgentSessionEvent, ImageContent, MessagesPage } from "../../shared/rpc-types";
 import { isStrippedCopyOf, messageIdentity, sameMessageContent } from "../lib/message-identity";
 import { createScopedStoreHook } from "./session-runtime-context";
 
@@ -16,6 +16,7 @@ export interface MessagesSnapshot {
 	streamingMessage: AgentMessage | null;
 	streamingText: string;
 	streamingThinking: string;
+	streamingImages: ImageContent[];
 	totalMessages: number;
 	nextCursor: string | undefined;
 	isLoadingPage: boolean;
@@ -35,6 +36,8 @@ export interface MessagesStore {
 	streamingMessage: AgentMessage | null;
 	streamingText: string;
 	streamingThinking: string;
+	/** Images closed by `image_end` before `message_end` replaces the stream. */
+	streamingImages: ImageContent[];
 	totalMessages: number;
 	nextCursor: string | undefined;
 	isLoadingPage: boolean;
@@ -73,6 +76,7 @@ const initialState = {
 	streamingMessage: null as AgentMessage | null,
 	streamingText: "",
 	streamingThinking: "",
+	streamingImages: [] as ImageContent[],
 	totalMessages: 0,
 	nextCursor: undefined as string | undefined,
 	isLoadingPage: false,
@@ -257,8 +261,16 @@ export const createMessagesStore = () =>
 		...initialState,
 		applyEvents: events => {
 			const state = get();
-			let { messages, liveMessages, streamingMessage, streamingText, streamingThinking, needsTranscriptSync } =
-				state;
+			let {
+				messages,
+				liveMessages,
+				streamingMessage,
+				streamingText,
+				streamingThinking,
+				streamingImages,
+				needsTranscriptSync,
+			} = state;
+
 			for (const event of events) {
 				switch (event.type) {
 					case "message_start":
@@ -267,11 +279,13 @@ export const createMessagesStore = () =>
 						streamingMessage = event.message;
 						streamingText = "";
 						streamingThinking = "";
+						streamingImages = [];
 						break;
 					case "message_update": {
 						const update = event.assistantMessageEvent;
 						if (update.type === "text_delta") streamingText += update.delta;
 						else if (update.type === "thinking_delta") streamingThinking += update.delta;
+						else if (update.type === "image_end") streamingImages = [...streamingImages, update.content];
 						break;
 					}
 					case "message_end":
@@ -282,6 +296,7 @@ export const createMessagesStore = () =>
 							streamingMessage = null;
 							streamingText = "";
 							streamingThinking = "";
+							streamingImages = [];
 						}
 						break;
 					case "agent_end":
@@ -309,6 +324,7 @@ export const createMessagesStore = () =>
 						streamingMessage = null;
 						streamingText = "";
 						streamingThinking = "";
+						streamingImages = [];
 						break;
 				}
 			}
@@ -318,6 +334,7 @@ export const createMessagesStore = () =>
 				streamingMessage === state.streamingMessage &&
 				streamingText === state.streamingText &&
 				streamingThinking === state.streamingThinking &&
+				streamingImages === state.streamingImages &&
 				needsTranscriptSync === state.needsTranscriptSync
 			)
 				return;
@@ -329,6 +346,7 @@ export const createMessagesStore = () =>
 				streamingMessage,
 				streamingText,
 				streamingThinking,
+				streamingImages,
 				needsTranscriptSync,
 				...(messages !== state.messages ? { totalMessages: messages.length } : {}),
 				...(appended.length > 0 ? { lastAppended: appended } : {}),
@@ -360,7 +378,8 @@ export const createMessagesStore = () =>
 			}),
 		appendLiveMessage: message => set(s => ({ liveMessages: [...s.liveMessages, message] })),
 		removeLiveMessage: message => set(s => ({ liveMessages: s.liveMessages.filter(entry => entry !== message) })),
-		clearStreaming: () => set({ streamingMessage: null, streamingText: "", streamingThinking: "" }),
+		clearStreaming: () =>
+			set({ streamingMessage: null, streamingText: "", streamingThinking: "", streamingImages: [] }),
 		clearDeliveredLiveMessages: () =>
 			set(s => ({
 				liveMessages: s.liveMessages.filter(message => isOptimisticUser(message) && !message.optimisticDelivered),
@@ -407,6 +426,7 @@ export const createMessagesStore = () =>
 				streamingMessage: state.streamingMessage,
 				streamingText: state.streamingText,
 				streamingThinking: state.streamingThinking,
+				streamingImages: state.streamingImages,
 				totalMessages: state.totalMessages,
 				nextCursor: state.nextCursor,
 				isLoadingPage: state.isLoadingPage,
@@ -424,6 +444,7 @@ export const createMessagesStore = () =>
 				streamingMessage: snapshot.streamingMessage,
 				streamingText: snapshot.streamingText,
 				streamingThinking: snapshot.streamingThinking,
+				streamingImages: snapshot.streamingImages,
 				totalMessages: snapshot.totalMessages,
 				nextCursor: snapshot.nextCursor,
 				isLoadingPage: snapshot.isLoadingPage,

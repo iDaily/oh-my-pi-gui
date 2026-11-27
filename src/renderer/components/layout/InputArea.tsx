@@ -47,6 +47,7 @@ import { useTabRpc } from "../../lib/tab-rpc";
 import { composerFileKey, useComposerStore } from "../../stores/composer";
 import { useInputHistoryStore } from "../../stores/input-history";
 import { type ModelSpeed, useModelStore } from "../../stores/model";
+import { useMessagesStore } from "../../stores/messages";
 import { type SessionStore, useSessionStore } from "../../stores/session";
 import { sessionRuntimeStore, useRuntimeTabId } from "../../stores/session-runtime-context";
 import { useSettingsStore } from "../../stores/settings";
@@ -105,6 +106,7 @@ export function InputArea() {
 	/** Agent `paste.largeMenuThreshold` setting: line count that triggers the paste menu. */
 	const pasteMenuThreshold = useDisplayPreference("pasteMenuThreshold");
 	const collapseLargePastes = useUiStore(s => s.collapseLargePastes);
+	const workingGlow = useUiStore(s => s.workingGlow);
 	/** Agent `emojiAutocomplete` setting: emoji popup/inline/submit expansion. */
 	const emojiAutocomplete = useDisplayPreference("emojiAutocomplete");
 
@@ -126,6 +128,11 @@ export function InputArea() {
 	}, [menu?.index, menu?.items]);
 	const [commands, setCommands] = useState<AvailableCommand[]>([]);
 	const sending = useComposerStore(state => state.sending);
+	const pendingSend = useMessagesStore(state =>
+		state.liveMessages.some(
+			message => message.role === "user" && message.optimistic === true && !message.optimisticDelivered,
+		),
+	);
 	const setSending = useComposerStore(state => state.setSending);
 	const submissionUncertain = useComposerStore(state => state.submissionUncertain);
 	const setSubmissionUncertain = useComposerStore(state => state.setSubmissionUncertain);
@@ -905,7 +912,8 @@ export function InputArea() {
 					)}
 					<div
 						className="omp-composer-box overflow-hidden"
-						data-working={isStreaming}
+						data-glow={workingGlow}
+						data-working={sending || isStreaming || pendingSend}
 						style={modeColor ? { borderColor: modeColor } : undefined}
 					>
 						<div className="px-4 pb-1 pt-3">

@@ -19,7 +19,7 @@ import type { AgentMessage, ImageContent, MessageContent, ToolCallContent } from
 import { OutputText } from "../../lib/ansi";
 import { splitAttachmentMentions } from "../../lib/attachment-mentions";
 import { describeProviderError, isCyberPolicyError } from "../../lib/errors";
-import { copyText, cx, formatClock, formatTokens } from "../../lib/format";
+import { copyText, cx, extractImageContents, formatClock, formatTokens } from "../../lib/format";
 import { useT } from "../../lib/i18n";
 import { MarkdownRenderer } from "../../lib/markdown";
 import { editFromMessage, forkSessionFromMessageInNewTab, isRenderableMessageText, recallMessage, resolveMessageEntryId } from "../../lib/messages";
@@ -30,7 +30,7 @@ import { useMessagesStore } from "../../stores/messages";
 import { useSessionStore } from "../../stores/session";
 import { useRuntimeTabId } from "../../stores/session-runtime-context";
 import { toast } from "../../stores/toast";
-import { toolEntryKey } from "../../stores/tools";
+import { toolEntryKey, useToolsStore } from "../../stores/tools";
 import { useUiStore } from "../../stores/ui";
 import { CollapseButton } from "../common/Collapse";
 import { FileAttachmentCard } from "../common/FileAttachmentCard";
@@ -63,7 +63,7 @@ const COMPACTION_METHOD_KEYS: Record<string, string> = {
 	shake: "chat.context.compactionMethod.shake",
 };
 
-function InlineImage({ image }: { image: ImageContent }) {
+export function InlineImage({ image }: { image: ImageContent }) {
 	const t = useT();
 	const src = `data:${image.mimeType};base64,${image.data}`;
 	return (
@@ -179,14 +179,29 @@ function MessageError({ message, repeats = 1 }: { message: AgentMessage; repeats
 }
 
 /** ToolCard subscribes to the tools store itself, so the tool result lands inline. */
-function ToolCardWithResult({ call, runningIndicator }: { call: ToolCallContent; runningIndicator: RunningIndicator }) {
+function ToolCardWithResult({
+	call,
+	runningIndicator,
+	showResultImages,
+}: {
+	call: ToolCallContent;
+	runningIndicator: RunningIndicator;
+	showResultImages: boolean;
+}) {
+	const result = useToolsStore(s => (showResultImages ? s.activeTools.get(toolEntryKey(call))?.result : undefined));
+	const images = showResultImages ? extractImageContents(result) : [];
 	return (
-		<ToolCard
-			toolCallId={toolEntryKey(call)}
-			toolName={call.name}
-			args={call.arguments}
-			runningIndicator={runningIndicator}
-		/>
+		<>
+			<ToolCard
+				toolCallId={toolEntryKey(call)}
+				toolName={call.name}
+				args={call.arguments}
+				runningIndicator={runningIndicator}
+			/>
+			{images.map((image, index) => (
+				<InlineImage key={`${index}:${image.mimeType}:${image.data.length}`} image={image} />
+			))}
+		</>
 	);
 }
 
@@ -713,7 +728,12 @@ export const MessageBubble = memo(function MessageBubble({
 			}
 			case "toolCall": {
 				blocks.push(
-					<ToolCardWithResult key={toolEntryKey(block)} call={block} runningIndicator={runningIndicator} />,
+					<ToolCardWithResult
+						key={toolEntryKey(block)}
+						call={block}
+						runningIndicator={runningIndicator}
+						showResultImages={!compact}
+					/>,
 				);
 				break;
 			}

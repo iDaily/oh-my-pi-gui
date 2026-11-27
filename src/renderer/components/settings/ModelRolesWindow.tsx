@@ -158,6 +158,9 @@ function RoleRow({
 		group.push(model);
 		providerGroups.set(model.provider, group);
 	}
+	for (const group of providerGroups.values()) {
+		group.sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
+	}
 	const currentLabel = currentCandidate
 		? `${currentCandidate.name} — ${currentCandidate.provider}/${currentCandidate.id}`
 		: savedOnly

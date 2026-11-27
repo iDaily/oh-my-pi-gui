@@ -1034,12 +1034,50 @@
 	mask-composite: exclude;
 	opacity: 0;
 	pointer-events: none;
-	transition: opacity var(--omp-motion-med) var(--omp-ease);
+	transition: opacity 0s;
 }
 
 .omp-composer-box[data-working="true"]::after {
 	opacity: 1;
+	transition: opacity 0.8s var(--omp-ease);
 	animation: omp-loading-orbit 3.2s linear infinite; /* motion-ok: agent working */
+}
+
+/* Spectrum: the same traveling arc, painted in the intelligence colors. */
+.omp-composer-box[data-glow="spectrum"][data-working="true"]::after {
+	background: conic-gradient(
+		from var(--omp-loading-angle),
+		transparent 0 40%,
+		rgba(160, 107, 255, 0.5) 62%,
+		#3ec4ff 76%,
+		#3eecc8 86%,
+		#ffd15a 94%,
+		#ff4ec8
+	);
+}
+
+/* Intelligence: the ring grows from the top-left until it closes, then keeps turning. */
+.omp-composer-box[data-glow="intelligence"][data-working="true"] {
+	box-shadow: 0 0 16px rgba(150, 110, 255, 0.24);
+}
+
+.omp-composer-box[data-glow="intelligence"][data-working="true"]::after {
+	padding: 2.3px;
+	background: conic-gradient(
+		from var(--omp-loading-angle),
+		#ff4ec8 0deg,
+		#a06bff calc(var(--omp-glow-reveal) * 0.2),
+		#3ec4ff calc(var(--omp-glow-reveal) * 0.4),
+		#3eecc8 calc(var(--omp-glow-reveal) * 0.6),
+		#ffd15a calc(var(--omp-glow-reveal) * 0.8),
+		#ff4ec8 var(--omp-glow-reveal),
+		transparent var(--omp-glow-reveal) 360deg
+	);
+	filter: blur(3px) saturate(1.15);
+	opacity: 0.9;
+	animation:
+		omp-glow-reveal 0.8s linear forwards,
+		omp-loading-orbit 8s linear infinite; /* motion-ok: agent working */
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1047,18 +1085,35 @@
 	.omp-composer-box[data-working="true"]::after {
 		animation: none;
 	}
+
+	.omp-composer-box[data-glow="intelligence"][data-working="true"]::after {
+		--omp-glow-reveal: 360deg;
+	}
 }
 
 /* A tab whose agent is starting: the logo inside a slowly orbiting arc. */
 @property --omp-loading-angle {
 	syntax: "<angle>";
 	inherits: false;
-	initial-value: 0deg;
+	initial-value: -45deg;
 }
 
 @keyframes omp-loading-orbit {
 	to {
-		--omp-loading-angle: 360deg;
+		/* One full turn past the -45deg start. 360deg would fall short and rewind at the top. */
+		--omp-loading-angle: 315deg;
+	}
+}
+
+@property --omp-glow-reveal {
+	syntax: "<angle>";
+	inherits: false;
+	initial-value: 0deg;
+}
+
+@keyframes omp-glow-reveal {
+	to {
+		--omp-glow-reveal: 360deg;
 	}
 }
 

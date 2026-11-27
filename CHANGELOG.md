@@ -5,7 +5,8 @@
 ### Added
 - Recall a user message from its bubble. The confirmation lists removed turns, journaled file restores, and irreversible actions before anything changes.
 ### Changed
-
+- Models inside a provider are listed by name. Provider groups stay in their current order.
+- The window title shows a status mark, then the project name and the session summary.
 - Build and verify Apple Silicon and Intel installers automatically on release, with one update feed covering both architectures.
 
 ## [1.0.4] - 2026-11-24

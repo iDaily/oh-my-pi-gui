@@ -205,6 +205,9 @@ export function ModelPicker() {
 			list.push(model);
 			map.set(model.provider, list);
 		}
+		for (const list of map.values()) {
+			list.sort((a, b) => (a.name || a.id).localeCompare(b.name || b.id) || a.id.localeCompare(b.id));
+		}
 		return [...map.entries()].sort(([a], [b]) => a.localeCompare(b));
 	}, [availableModels, query]);
 

@@ -17,6 +17,7 @@ export const THEME_BACKGROUND_STORAGE_KEY = "omp.themeBackground";
 export const CHAT_WIDTH_STORAGE_KEY = "omp.chatWidth";
 export const FONT_SIZE_STORAGE_KEY = "omp.fontSize";
 export const COMPACT_DENSITY_STORAGE_KEY = "omp.compactDensity";
+export const WORKING_GLOW_STORAGE_KEY = "omp.workingGlow";
 
 /** Synchronous boot mode mirrored by pre-paint.js before preferences IPC exists. */
 export function readPrepaintThemeMode(): ThemeMode {
@@ -36,6 +37,20 @@ export function readPrepaintChatWidth(): "standard" | "wide" | "full" {
 		return value === "wide" || value === "full" ? value : "standard";
 	} catch {
 		return "standard";
+	}
+}
+
+export type WorkingGlow = "accent" | "spectrum" | "intelligence";
+
+const WORKING_GLOWS: readonly WorkingGlow[] = ["accent", "spectrum", "intelligence"];
+
+export function readPrepaintWorkingGlow(): WorkingGlow {
+	if (typeof window === "undefined") return "accent";
+	try {
+		const value = window.localStorage?.getItem(WORKING_GLOW_STORAGE_KEY);
+		return (WORKING_GLOWS as readonly string[]).includes(value ?? "") ? (value as WorkingGlow) : "accent";
+	} catch {
+		return "accent";
 	}
 }
 
@@ -150,6 +165,14 @@ export function applyChatWidth(width: "standard" | "wide" | "full"): void {
 	}
 	try {
 		window.localStorage?.setItem(CHAT_WIDTH_STORAGE_KEY, width);
+	} catch {
+		// localStorage unavailable in restricted contexts
+	}
+}
+/** Remember the working-glow choice so the next launch opens on it. The composer reads the store directly. */
+export function applyWorkingGlow(glow: WorkingGlow): void {
+	try {
+		window.localStorage?.setItem(WORKING_GLOW_STORAGE_KEY, glow);
 	} catch {
 		// localStorage unavailable in restricted contexts
 	}

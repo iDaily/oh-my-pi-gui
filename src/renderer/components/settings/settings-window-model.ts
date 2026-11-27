@@ -208,6 +208,12 @@ export const GUI_SETTING_SEARCH_ITEMS = [
 		labelKey: "settings.gui.chatWidth",
 		aliases: "chatWidth width fluid full wide layout reading column 宽度 宽屏 全宽 流式 布局 ширина",
 	},
+	{
+		id: "workingGlow",
+		labelKey: "settings.gui.workingGlow",
+		aliases:
+			"workingGlow glow border light apple intelligence aurora gradient composer 环绕光 渐变 光效 科幻 свечение",
+	},
 	{ id: "lineNumbers", labelKey: "codeblock.lineNumbers", aliases: "codeLineNumbers code lines 代码 行号" },
 	{
 		id: "proxy",

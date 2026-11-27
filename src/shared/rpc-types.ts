@@ -80,8 +80,8 @@ export type RpcCommand =
 	| { id?: string; type: "fork" }
 	| { id?: string; type: "recall_preview"; entryId: string }
 	| { id?: string; type: "recall"; entryId: string }
-	| { id?: string; type: "get_branch_messages" }
 	| { id?: string; type: "get_config_warnings" }
+	| { id?: string; type: "get_branch_messages" }
 	| { id?: string; type: "get_advisor_status" }
 	| { id?: string; type: "list_reset_credits" }
 	| { id?: string; type: "redeem_reset_credit"; target: RpcResetCreditTarget; label: string }
@@ -129,6 +129,7 @@ export type RpcCommand =
 	| { id?: string; type: "get_memory_activity"; cwd?: string }
 	| { id?: string; type: "edit_memory"; cwd?: string; edit: RpcMemoryEdit }
 	| { id?: string; type: "update_memory"; cwd?: string; minIdleMinutes?: number }
+	| { id?: string; type: "list_mnemopi_memories"; cwd?: string; limit?: number; before?: string }
 	| { id?: string; type: "get_security_dashboard" }
 	| { id?: string; type: "get_security_scan"; scanId: string }
 	| { id?: string; type: "get_ssh_hosts" }
@@ -1371,6 +1372,29 @@ export interface RpcMemoryReport {
 	status?: RpcMemoryStatus;
 	stats?: string;
 	diagnosis?: string;
+}
+
+/** One Mnemopi row as the memory window lists it. */
+export interface RpcMnemopiMemory {
+	id: string;
+	bank: string;
+	store: "working" | "episodic";
+	content: string;
+	source?: string;
+	timestamp?: string;
+	importance?: number;
+	veracity?: string;
+	memoryType?: string;
+	scope?: string;
+}
+
+/** One page of the working and episodic memories a project recalls. */
+export interface RpcMnemopiMemories {
+	entries: RpcMnemopiMemory[];
+	banks: string[];
+	scoping: string;
+	/** Absent on the last page. */
+	cursor?: string;
 }
 
 export type RpcSecurityDispositionStatus = "open" | "false_positive" | "accepted_risk" | "fixed" | "wont_fix";
@@ -2815,10 +2839,12 @@ export type AgentSessionEvent =
  * The GUI opts into delta-only `message_update` frames, so `partial` (the
  * accumulated message) is absent; it is kept optional for sidecars that ignore
  * the opt-in. A streaming tool call's id and name first arrive on `toolcall_end`.
+ * `image_end` carries the whole image block as `content` (RPC delta projection).
  */
 export type AssistantMessageEvent =
 	| { type: "text_delta"; contentIndex: number; delta: string; partial?: AgentMessage }
 	| { type: "thinking_delta"; contentIndex: number; delta: string; partial?: AgentMessage }
+	| { type: "image_end"; contentIndex: number; content: ImageContent; partial?: AgentMessage }
 	| { type: "toolcall_delta"; contentIndex: number; delta: string; partial?: AgentMessage }
 	| { type: "toolcall_end"; contentIndex: number; toolCall: ToolCallContent; partial?: AgentMessage };
 

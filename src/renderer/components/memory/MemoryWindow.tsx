@@ -30,6 +30,7 @@ import { MemoryIntro, OtherBackend } from "./MemoryIntro";
 import { type MemoryProjectOption, type MemoryStatus, memoryProjects, memoryStatus } from "./memory-model";
 import { SkillsView } from "./SkillsView";
 import { SourcesView } from "./SourcesView";
+import { MnemopiView } from "./MnemopiView";
 import { type MemoryProject, useMemoryProject } from "./use-memory-project";
 
 function iso(ms: number | undefined): string | undefined {
@@ -159,7 +160,7 @@ function ProjectPicker({
 	);
 }
 
-function ProjectActions({ project, onErase }: { project: MemoryProject; onErase: () => void }) {
+function ProjectActions({ project, onErase, local }: { project: MemoryProject; onErase: () => void; local: boolean }) {
 	const t = useT();
 	const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
 	const overview = project.overview;
@@ -181,7 +182,7 @@ function ProjectActions({ project, onErase }: { project: MemoryProject; onErase:
 			},
 		},
 	];
-	if (overview?.enabled) {
+	if (local && overview?.enabled) {
 		items.push({
 			id: "off",
 			label: t("memory.menu.turnOff"),
@@ -194,15 +195,17 @@ function ProjectActions({ project, onErase }: { project: MemoryProject; onErase:
 			},
 		});
 	}
-	items.push({
-		id: "erase",
-		label: t("memory.menu.erase"),
-		icon: Trash2,
-		danger: true,
-		disabled: !overview || running,
-		disabledReason: running ? t("memory.menu.eraseBusy") : undefined,
-		onSelect: onErase,
-	});
+	if (local) {
+		items.push({
+			id: "erase",
+			label: t("memory.menu.erase"),
+			icon: Trash2,
+			danger: true,
+			disabled: !overview || running,
+			disabledReason: running ? t("memory.menu.eraseBusy") : undefined,
+			onSelect: onErase,
+		});
+	}
 	return (
 		<>
 			<button
@@ -280,15 +283,16 @@ export function MemoryWindow() {
 	const status = overview ? memoryStatus(overview) : null;
 	const running = overview?.activity !== undefined;
 	const local = overview?.backend === "local" || overview?.backend === "off";
+	const mnemopi = overview?.backend === "mnemopi";
 
-	const tabs: TabItem[] = useMemo(
-		() => [
-			{ id: "knowledge", label: t("memory.tab.knowledge") },
+	const tabs: TabItem[] = useMemo(() => {
+		const items: TabItem[] = [
+			{ id: "knowledge", label: t(mnemopi ? "memory.tab.memories" : "memory.tab.knowledge") },
 			{ id: "skills", label: t("memory.tab.skills"), badge: pendingSkills > 0 ? pendingSkills : undefined },
-			{ id: "sources", label: t("memory.tab.sources") },
-		],
-		[pendingSkills, t],
-	);
+		];
+		if (!mnemopi) items.push({ id: "sources", label: t("memory.tab.sources") });
+		return items;
+	}, [mnemopi, pendingSkills, t]);
 
 	const runUpdate = async () => {
 		setUpdating(true);
@@ -349,6 +353,7 @@ export function MemoryWindow() {
 				</div>
 			);
 		}
+		if (mnemopi && cwd) return <MnemopiView cwd={cwd} />;
 		if (!local) return <OtherBackend backend={overview.backend} onSwitch={() => void project.setEnabled(true)} />;
 		if (!overview.enabled) return <MemoryIntro overview={overview} onEnable={() => project.setEnabled(true)} />;
 		if (tab === "sources") return <SourcesView onOpenSession={close} overview={overview} project={project} />;
@@ -387,7 +392,7 @@ export function MemoryWindow() {
 						tabs={tabs}
 					/>
 					<div className="min-w-0 flex-1" />
-					{tab !== "skills" && cwd !== null && status && (
+					{tab !== "skills" && cwd !== null && status && !mnemopi && (
 						<div className="flex min-w-0 items-center gap-2 text-omp-sm">
 							<StatusLine status={status} />
 							{overview?.enabled && local && (
@@ -407,7 +412,7 @@ export function MemoryWindow() {
 					)}
 					{tab !== "skills" &&
 						(cwd !== null ? (
-							<ProjectActions onErase={() => setEraseOpen(true)} project={project} />
+							<ProjectActions local={local} onErase={() => setEraseOpen(true)} project={project} />
 						) : (
 							<Button
 								aria-label={t("memory.menu.settings")}

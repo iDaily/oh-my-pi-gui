@@ -63,6 +63,7 @@ import {
 	setDisplayPreference,
 	useDisplayPreference,
 } from "./lib/display-preferences";
+import { basename } from "./lib/format";
 import { exportSessionHtml } from "./lib/export-session";
 import { useLang, useT } from "./lib/i18n";
 import { isImeKeyEvent } from "./lib/ime";
@@ -72,7 +73,7 @@ import { watchPluginActivation } from "./lib/plugin-activation";
 import { closeActiveTab } from "./lib/tab-close";
 import { acceptsActiveTabEvents, onActiveTabRouteSettled, onActiveTabRouteState } from "./lib/tab-routing";
 import { focusedTabRpc } from "./lib/tab-rpc";
-import { applyChatWidth, applyCompactDensity, applyFontSize, watchSystemTheme } from "./lib/theme";
+import { applyChatWidth, applyCompactDensity, applyFontSize, applyWorkingGlow, watchSystemTheme } from "./lib/theme";
 import {
 	applyThemeByName,
 	clearPluginThemes,
@@ -89,6 +90,7 @@ import { openHandoffDialog } from "./stores/fork-handoff";
 import { useModelStore } from "./stores/model";
 import { useSchedulerStore } from "./stores/scheduler";
 import { useSessionStore } from "./stores/session";
+import { useSidebarPrefs } from "./stores/sidebar-prefs";
 import { SessionRuntimeProvider } from "./stores/session-runtime-context";
 import { useSettingsStore } from "./stores/settings";
 import { useTabRuntime } from "./stores/tab-runtime";
@@ -153,17 +155,22 @@ function FocusedSessionEffects() {
 	const titleRunState = useDisplayPreference("titleState");
 	const titleStreaming = useSessionStore(s => s.isStreaming);
 	const titleSessionName = useSessionStore(s => s.sessionName);
+	const titleCwd = useSessionStore(s => s.cwd);
+	const titleProjectAlias = useSidebarPrefs(s => s.groupAliases[titleCwd]);
 	const titleAwaiting = useAwaitingConfirmation();
+	const titleT = useT();
 	const progressEnabled = useDisplayPreference("showProgress");
 	const progressStreaming = useSessionStore(s => s.isStreaming);
 	const progressAwaiting = useAwaitingConfirmation();
 	const compactDensity = useUiStore(s => s.compactDensity);
 	const colorBlindMode = useUiStore(s => s.colorBlindMode);
-
+	const workingGlow = useUiStore(s => s.workingGlow);
 	useEffect(() => {
-		const name = titleSessionName ?? "omp";
+		const project = titleProjectAlias ?? (basename(titleCwd) || titleCwd);
+		const summary = titleSessionName ?? titleT("sidebar.newSession");
+		const name = project ? `${project} · ${summary}` : summary;
 		document.title = !titleRunState ? name : titleAwaiting ? `! ${name}` : titleStreaming ? `● ${name}` : `› ${name}`;
-	}, [titleRunState, titleAwaiting, titleStreaming, titleSessionName]);
+	}, [titleRunState, titleAwaiting, titleStreaming, titleSessionName, titleCwd, titleProjectAlias, titleT]);
 	useEffect(() => startVoiceAutoSpeak(), []);
 	useEffect(() => {
 		const state: RunProgressState = !progressEnabled
@@ -179,7 +186,8 @@ function FocusedSessionEffects() {
 	useLayoutEffect(() => {
 		applyCompactDensity(compactDensity);
 		document.documentElement.dataset.colorblind = colorBlindMode ? "true" : "false";
-	}, [compactDensity, colorBlindMode]);
+		applyWorkingGlow(workingGlow);
+	}, [compactDensity, colorBlindMode, workingGlow]);
 	return null;
 }
 
@@ -254,6 +262,7 @@ export function App() {
 				"confirmSessionDelete",
 				"transcriptDetail",
 				"chatWidth",
+				"workingGlow",
 				"tabWidth",
 				"tabRows",
 				"linkOpenMode",
@@ -319,6 +328,14 @@ export function App() {
 					!changedPreferences.has("chatWidth")
 				) {
 					useUiStore.setState({ chatWidth: prefs.chatWidth });
+				}
+				if (
+					(prefs.workingGlow === "accent" ||
+						prefs.workingGlow === "spectrum" ||
+						prefs.workingGlow === "intelligence") &&
+					!changedPreferences.has("workingGlow")
+				) {
+					useUiStore.setState({ workingGlow: prefs.workingGlow });
 				}
 				if (
 					(prefs.tabWidth === "compact" || prefs.tabWidth === "default" || prefs.tabWidth === "wide") &&

@@ -4,8 +4,9 @@
  * ChatStream.tsx so the renderer keeps only its UI and state wiring.
  */
 
-import type { AgentMessage, MessageContent, RpcQueuedMessage } from "../../../shared/rpc-types";
+import type { AgentMessage, ImageContent, MessageContent, RpcQueuedMessage } from "../../../shared/rpc-types";
 import { messageIdentity, messageTimestampMs } from "../../lib/message-identity";
+import { extractImageContents } from "../../lib/format";
 import { isRenderableMessageText, messageText, splitReaction } from "../../lib/messages";
 import type { ReadGroupEntry, ReadGroupUsage } from "../../lib/read-group";
 import type { QueueLane } from "../../stores/queue";
@@ -385,8 +386,10 @@ export function hasStreamingTranscriptContent(
 	streamingText: string,
 	streamingThinking: string,
 	activeTools: ReadonlyMap<string, ToolEntry>,
+	streamingImages: readonly ImageContent[] = [],
 ): boolean {
 	if (!message) return false;
+	if (streamingImages.length > 0) return true;
 	if (isRenderableMessageText(streamingText) || isRenderableMessageText(streamingThinking)) return true;
 	if (isVisibleTranscriptMessage(message)) return true;
 	const streamStart = messageTimestampMs(message);
@@ -394,6 +397,12 @@ export function hasStreamingTranscriptContent(
 		if ((entry.status === "pending" || entry.status === "running") && entry.startTime >= streamStart) return true;
 	}
 	return false;
+}
+
+/** Pictures a tool call produced, drawn beside its card rather than inside it. */
+export function toolResultImages(entry: ToolEntry | undefined): ImageContent[] {
+	if (!entry || (entry.status !== "done" && entry.status !== "error")) return [];
+	return extractImageContents(entry.result);
 }
 
 function summarizeProcess(messages: AgentMessage[]): ProcessMeta {

@@ -1121,16 +1121,20 @@ export function Sidebar() {
 					)}
 					{!signalActive && (
 						<button
-							className={cx(
-								rowActionButton,
-								"hover:!bg-[var(--omp-tool-error-bg)] hover:!text-[var(--omp-error)]",
-							)}
-							onClick={() => setPendingDelete({ kind: "session", session })}
-							title={t("sidebar.delete")}
+							className={rowActionButton}
+							onClick={() => {
+								// Same family rule as the row menu: archiving takes descendants along,
+								// and unarchiving a session in an archived family brings the family back.
+								const line = archivedLine(session);
+								void useSidebarPrefs
+									.getState()
+									.setSessionsArchived(line.length > 0 ? line : [session.path], line.length === 0);
+							}}
+							title={isArchived(session) ? t("sidebar.menu.unarchive") : t("sidebar.menu.archive")}
 							type="button"
-							aria-label={t("sidebar.delete")}
+							aria-label={isArchived(session) ? t("sidebar.menu.unarchive") : t("sidebar.menu.archive")}
 						>
-							<Trash2 size={12} />
+							{isArchived(session) ? <ArchiveRestore size={12} /> : <Archive size={12} />}
 						</button>
 					)}
 				</span>

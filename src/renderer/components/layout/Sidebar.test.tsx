@@ -861,6 +861,22 @@ describe("Sidebar menus and pinned ordering", () => {
 		expect(row?.querySelector("[data-overflow]")).toBeNull();
 	});
 
+	it("archives a session from the row action instead of deleting its transcript", async () => {
+		const omp = installMockOmp(LIST);
+		seedStores();
+		await mount(<Sidebar />);
+
+		const row = [...document.querySelectorAll(".omp-sidebar-session-row")].find(el =>
+			(el.textContent ?? "").includes("Session /work/alpha/one"),
+		) as unknown as Element;
+		await fire(row.querySelector('[aria-label="Archive"]') as Element, "onClick");
+
+		expect(omp.sessions.delete).not.toHaveBeenCalled();
+		expect(document.body.querySelector('[role="dialog"]')).toBeNull();
+		expect(useSidebarPrefs.getState().archivedSessions).toEqual(["/work/alpha/one.jsonl"]);
+		expect(container.querySelector("[data-archived-section]")?.textContent).toContain("Archived");
+	});
+
 	it("asks before removing a session transcript, and only deletes once confirmed", async () => {
 		const omp = installMockOmp(LIST);
 		seedStores();
@@ -869,9 +885,16 @@ describe("Sidebar menus and pinned ordering", () => {
 		const row = [...document.querySelectorAll(".omp-sidebar-session-row")].find(el =>
 			(el.textContent ?? "").includes("Session /work/alpha/one"),
 		) as unknown as Element;
-		await fire(row.querySelector('[aria-label="Delete session"]') as Element, "onClick");
+		expect(row.querySelector('[aria-label="Delete session"]')).toBeNull();
+		await fire(row, "onContextMenu");
+		await fire(
+			[...document.body.querySelectorAll('[role="menu"] button')].find(
+				b => (b.textContent ?? "").trim() === "Delete",
+			) as Element,
+			"onClick",
+		);
 
-		// Queued, not executed: the trash click must never reach the hard delete.
+		// Queued, not executed: the menu click must never reach the hard delete.
 		expect(omp.sessions.delete).not.toHaveBeenCalled();
 		const dialog = document.body.querySelector('[role="dialog"]');
 		expect(dialog?.textContent).toContain("/work/alpha/one");
@@ -882,7 +905,13 @@ describe("Sidebar menus and pinned ordering", () => {
 		expect(omp.sessions.delete).not.toHaveBeenCalled();
 		expect(document.body.querySelector('[role="dialog"]')).toBeNull();
 
-		await fire(row.querySelector('[aria-label="Delete session"]') as Element, "onClick");
+		await fire(row, "onContextMenu");
+		await fire(
+			[...document.body.querySelectorAll('[role="menu"] button')].find(
+				b => (b.textContent ?? "").trim() === "Delete",
+			) as Element,
+			"onClick",
+		);
 		const confirm = [...document.body.querySelectorAll('[role="dialog"] button')].find(
 			b => (b.textContent ?? "").trim() === "Delete",
 		) as unknown as Element;
@@ -916,7 +945,13 @@ describe("Sidebar menus and pinned ordering", () => {
 		expect(rows).toHaveLength(1);
 		expect(useSidebarPrefs.getState().pinnedSessions).toEqual([after.path]);
 
-		await fire(rows[0]?.querySelector('[aria-label="Delete session"]') as unknown as Element, "onClick");
+		await fire(rows[0] as unknown as Element, "onContextMenu");
+		await fire(
+			[...document.body.querySelectorAll('[role="menu"] button')].find(
+				b => (b.textContent ?? "").trim() === "Delete",
+			) as unknown as Element,
+			"onClick",
+		);
 		const confirm = [...document.body.querySelectorAll('[role="dialog"] button')].find(
 			b => (b.textContent ?? "").trim() === "Delete",
 		) as unknown as Element;

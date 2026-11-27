@@ -110,6 +110,25 @@ describe("messages streaming snapshots", () => {
 
 		expect(useMessagesStore.getState().liveMessages).toEqual([optimistic]);
 		expect(useMessagesStore.getState().streamingMessage).toBeNull();
+		expect(useMessagesStore.getState().streamingImages).toEqual([]);
+	});
+
+	it("keeps a finished image on the live row and restores it with the stream snapshot", () => {
+		const image = { type: "image" as const, data: "AQID", mimeType: "image/png" };
+		useMessagesStore.getState().applyEvents([
+			{ type: "message_start", message: streamingMessage },
+			{
+				type: "message_update",
+				message: streamingMessage,
+				assistantMessageEvent: { type: "image_end", contentIndex: 0, content: image },
+			},
+		]);
+		expect(useMessagesStore.getState().streamingImages).toEqual([image]);
+
+		const snapshot = useMessagesStore.getState().snapshot();
+		useMessagesStore.getState().reset();
+		useMessagesStore.getState().restoreSnapshot(snapshot);
+		expect(useMessagesStore.getState().streamingImages).toEqual([image]);
 	});
 });
 

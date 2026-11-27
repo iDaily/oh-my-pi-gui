@@ -266,6 +266,8 @@ export function createSessionRpcClient(transport: RpcTransport): SessionRpcClien
 		editMemory: (edit: RpcMemoryEdit, cwd?: string) => rpcCommand({ type: "edit_memory", edit, cwd }, 30_000),
 		updateMemory: (cwd?: string, minIdleMinutes?: number) =>
 			rpcCommand({ type: "update_memory", cwd, minIdleMinutes }),
+		listMnemopiMemories: (cwd?: string, limit?: number, before?: string) =>
+			rpcCommand({ type: "list_mnemopi_memories", cwd, limit, before }),
 		getSecurityDashboard: () => rpcCommand({ type: "get_security_dashboard" }, 60_000),
 		getSecurityScan: (scanId: string) => rpcCommand({ type: "get_security_scan", scanId }, 30_000),
 		securityStart: (target: RpcSecurityTargetInput) => rpcCommand({ type: "security_start", target }, 120_000),
