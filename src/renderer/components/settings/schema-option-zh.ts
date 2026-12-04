@@ -275,9 +275,23 @@ export const ZH_SCHEMA_OPTION_TEXT: Readonly<Record<string, string>> = {
 	"Turbo (Whisper large-v3)": "极速（Whisper large-v3）",
 	"Whisper large-v3-turbo, 99 languages. Widest language coverage; large download, slower.":
 		"Whisper large-v3-turbo，支持 99 种语言。语言覆盖最广；下载体积大，速度较慢。",
-	"Parakeet TDT v3 (SoTA)": "Parakeet TDT v3（SoTA）",
-	"NVIDIA Parakeet TDT 0.6B v3, 25 languages. Open ASR Leaderboard leader — best accuracy and far fastest decoding. Default.":
-		"NVIDIA Parakeet TDT 0.6B v3，支持 25 种语言。Open ASR Leaderboard 榜首——准确率最高，解码速度遥遥领先。默认选项。",
+	"Parakeet TDT v3 (SoTA)": "Parakeet TDT v3",
+	"NVIDIA Parakeet TDT 0.6B v3, optimized for European languages; not suitable for Chinese.":
+		"NVIDIA Parakeet TDT 0.6B v3，面向欧洲语言优化，不适合中文。",
+	"SenseVoice Small (Chinese)": "SenseVoice Small（中文）",
+	"SenseVoice Small, optimized for accurate Chinese with English, Cantonese, Japanese, and Korean support.":
+		"SenseVoice Small，针对中文准确识别优化，同时支持英文、粤语、日文和韩文。",
+	Chinese: "中文",
+	"Mandarin. Highest accuracy for Chinese dictation.": "普通话。中文听写准确率最高。",
+	English: "英文",
+	"English dictation.": "英文听写。",
+	Cantonese: "粤语",
+	"Cantonese dictation.": "粤语听写。",
+	Japanese: "日文",
+	"Japanese dictation.": "日文听写。",
+	Korean: "韩文",
+	"Korean dictation.": "韩文听写。",
+	"Detect the spoken language.": "自动判断所说语言。",
 	"Never automatically submit; insert dictation and remain in editor.": "从不自动提交；插入听写内容并停留在编辑器中。",
 	Release: "松开时",
 	"Submit on release if the utterance has 2+ words to avoid accidental sends.":

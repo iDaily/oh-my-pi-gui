@@ -436,11 +436,15 @@ export const ZH_SETTINGS: Record<string, { label: string; description?: string }
 	"stt.modelName": {
 		label: "语音识别模型",
 		description:
-			"本地端侧语音模型。Parakeet TDT v3（sherpa-onnx）是 SoTA 默认；Whisper base/small/large-v3-turbo 各档（transformers.js）以体积换取多语言覆盖。首次使用时下载。",
+			"本地端侧语音模型。中文默认使用 SenseVoice Small；Whisper 档位提供更广的语言覆盖，首次使用时下载。",
+	},
+	"stt.language": {
+		label: "语音识别语言",
+		description: "麦克风听写使用的语言。中文使用 SenseVoice，识别结束后不会自动发送。",
 	},
 	"stt.submitTrigger": {
 		label: "语音听写提交触发",
-		description: "选择语音听写何时自动提交：从不、松手（2 个以上词）、松手且句子完整、或当我说“提交”。",
+		description: "识别结束后始终留在编辑器中，不会自动发送。",
 	},
 	"tools.approval": {
 		label: "工具审批策略",
@@ -1222,8 +1226,7 @@ export const ZH_SETTINGS: Record<string, { label: string; description?: string }
 	// 重试
 	"retry.enabled": { label: "启用重试", description: "API 请求失败时自动重试的总开关" },
 	"retry.baseDelayMs": { label: "重试基础延迟", description: "重试之间指数退避的基础等待时间（毫秒，默认 500）" },
-	// 语音
-	"stt.language": { label: "语音识别语言", description: "语音转文字的识别语言代码（默认 en）" },
+	// 语音识别语言见上方 stt.language。
 	// 压缩
 	"compaction.reserveTokens": {
 		label: "压缩预留 Token",

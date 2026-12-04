@@ -439,7 +439,7 @@ export function useComposerSubmit({
 			}
 			const previousImages = images;
 			const optimisticMessage: AgentMessage | undefined =
-				!isStreaming && !expandedMessage.startsWith("/")
+				!expandedMessage.startsWith("/")
 					? {
 							role: "user",
 							content: [{ type: "text", text: wireMessage }, ...payload],

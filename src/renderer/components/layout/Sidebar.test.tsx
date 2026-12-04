@@ -488,6 +488,144 @@ describe("Sidebar menus and pinned ordering", () => {
 		expect(signal().className).toContain("omp-signal-light--active");
 	});
 
+	it("sweeps the running project itself, not its folder, and holds green or red after it settles", async () => {
+		const attached = session("/work/alpha/mine.jsonl", "/work/alpha", { id: "attached-id", status: "complete" });
+		installMockOmp([attached, session("/work/beta/three.jsonl", "/work/beta")]);
+		seedStores();
+		useUiStore.setState({ workingGlow: "spectrum" });
+		useTabsStore.setState({
+			tabs: [
+				{
+					id: "t0",
+					cwd: "/work/alpha",
+					status: "running",
+					kind: "agent",
+					sessionId: "attached-id",
+					sessionPath: attached.path,
+					unreadDone: false,
+				},
+			],
+			activeTabId: "t0",
+		});
+		await mount(<Sidebar />);
+
+		const row = () => container.querySelector('[data-session-group="/work/alpha"] .omp-sidebar-session-row') as unknown as Element;
+		expect(row().getAttribute("data-run")).toBe("running");
+		expect(row().getAttribute("data-glow")).toBe("spectrum");
+		expect(container.querySelector('[data-workspace-group="/work/alpha"]')?.getAttribute("data-run")).toBeNull();
+		expect(container.querySelector('[data-session-group="/work/beta"]')).toBeNull();
+
+		await act(async () => {
+			useTabsStore.setState({
+				tabs: [{ ...useTabsStore.getState().tabs[0]!, status: "ready", unreadDone: true, attention: "failed" }],
+			});
+		});
+		expect(row().getAttribute("data-run")).toBe("leaving");
+
+		await act(async () => {
+			const { promise, resolve } = Promise.withResolvers<void>();
+			setTimeout(resolve, 800);
+			await promise;
+		});
+		expect(row().getAttribute("data-run")).toBe("failed");
+		expect(row().getAttribute("data-glow")).toBeNull();
+
+		await act(async () => {
+			useTabsStore.setState({
+				tabs: [{ ...useTabsStore.getState().tabs[0]!, unreadDone: true, attention: undefined }],
+			});
+		});
+		expect(row().getAttribute("data-run")).toBe("done");
+	});
+	it("does not sweep a restored tab that is only connecting, and drops the sweep when the run ends", async () => {
+		const attached = session("/work/alpha/mine.jsonl", "/work/alpha", { id: "attached-id", status: "complete" });
+		installMockOmp([attached]);
+		seedStores();
+		useTabsStore.setState({
+			tabs: [
+				{
+					id: "t0",
+					cwd: "/work/alpha",
+					status: "starting",
+					kind: "agent",
+					sessionId: "attached-id",
+					sessionPath: attached.path,
+					unreadDone: false,
+				},
+			],
+			activeTabId: "t0",
+		});
+		await mount(<Sidebar />);
+
+		const row = container.querySelector(
+			'[data-session-group="/work/alpha"] .omp-sidebar-session-row',
+		) as unknown as Element;
+		expect(row.getAttribute("data-run")).toBeNull();
+
+		await act(async () => {
+			useTabsStore.setState({ tabs: [{ ...useTabsStore.getState().tabs[0]!, status: "running" }] });
+		});
+		expect(row.getAttribute("data-run")).toBe("running");
+
+		await act(async () => {
+			useTabsStore.setState({ tabs: [{ ...useTabsStore.getState().tabs[0]!, status: "ready", unreadDone: true }] });
+		});
+		expect(row.getAttribute("data-run")).toBe("leaving");
+
+		await act(async () => {
+			const { promise, resolve } = Promise.withResolvers<void>();
+			setTimeout(resolve, 800);
+			await promise;
+		});
+		expect(row.getAttribute("data-run")).toBe("done");
+	});
+
+
+	it("lights a project when its message is sent, before the session reports running", async () => {
+		const attached = session("/work/alpha/mine.jsonl", "/work/alpha", { id: "attached-id", status: "complete" });
+		installMockOmp([attached]);
+		seedStores();
+		createTabRuntime("t0");
+		useTabsStore.setState({
+			tabs: [
+				{
+					id: "t0",
+					cwd: "/work/alpha",
+					status: "ready",
+					kind: "agent",
+					sessionId: "attached-id",
+					sessionPath: attached.path,
+					unreadDone: false,
+				},
+			],
+			activeTabId: "t0",
+		});
+		await mount(<Sidebar />);
+
+		const row = () => container.querySelector('[data-session-group="/work/alpha"] .omp-sidebar-session-row') as unknown as Element;
+		expect(row().getAttribute("data-run")).toBeNull();
+
+		await act(async () => {
+			sessionRuntimeStore<MessagesStore>("t0", "messages")?.getState().appendLiveMessage({
+				role: "user",
+				content: [{ type: "text", text: "go" }],
+				timestamp: 1,
+				optimistic: true,
+			});
+		});
+		expect(row().getAttribute("data-run")).toBe("running");
+
+		await act(async () => {
+			const store = sessionRuntimeStore<MessagesStore>("t0", "messages");
+			const echoed = store?.getState().liveMessages[0];
+			if (echoed) store?.setState({ liveMessages: [{ ...echoed, optimisticDelivered: true }] });
+		});
+		expect(row().getAttribute("data-run")).toBe("running");
+	});
+
+
+
+
 	it("lines every session title up under its group icon, with the status light in that slot", async () => {
 		installMockOmp([...LIST, session("/work/alpha/chat.jsonl", "/work/alpha", { kind: "chat" })]);
 		seedStores();

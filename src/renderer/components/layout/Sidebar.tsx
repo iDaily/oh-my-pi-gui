@@ -49,6 +49,7 @@ import {
 } from "lucide-react";
 import {
 	type DragEvent as ReactDragEvent,
+	Fragment,
 	type MouseEvent as ReactMouseEvent,
 	type ReactNode,
 	type PointerEvent as ReactPointerEvent,
@@ -58,6 +59,8 @@ import {
 	useRef,
 	useState,
 } from "react";
+import type { StoreApi } from "zustand";
+import { useStore } from "zustand";
 import { createPortal } from "react-dom";
 import type { SessionInfo } from "../../../shared/ipc-types";
 import { useAwaitingConfirmation } from "../../hooks/use-awaiting-confirmation";
@@ -79,9 +82,11 @@ import {
 } from "../../lib/session-tree";
 import { pinNavItemId, resolveSidebarNavigation, unpinNavItemId } from "../../lib/sidebar-nav";
 import { useTabRpc } from "../../lib/tab-rpc";
-import { tabSignalPresentation } from "../../lib/tab-signal";
+import { tabSignalPresentation, type TabSignalPresentation } from "../../lib/tab-signal";
 import { pickWorkspaceDirectory } from "../../lib/workspace-dirs";
 import { useAgentPagesStore } from "../../stores/agent-pages";
+import { type ComposerStore, useComposerStore } from "../../stores/composer";
+import { type MessagesStore, useMessagesStore } from "../../stores/messages";
 import { useSchedulerStore } from "../../stores/scheduler";
 import { useSessionStore } from "../../stores/session";
 import { sessionRuntime } from "../../stores/session-runtime-context";
@@ -104,6 +109,91 @@ import { LangSwitcher } from "../common/LangSwitcher";
 import { ProjectSettingsDialog } from "../dialogs/ProjectSettingsDialog";
 import { useUnreadNoticeCount } from "./NotificationBell";
 import { SidebarQuotas } from "./SidebarQuotas";
+
+/** How long the sweep stays after a run ends, matching its fade out. */
+const SWEEP_PASS_MS = 700;
+
+type ProjectRun = "running" | "leaving" | "failed" | "done";
+
+/** A tab's composer lit up: the send is in flight, or its prompt is already on screen. */
+function useTabSendInFlight(tabId: string | null): boolean {
+	const runtime = sessionRuntime(tabId);
+	const composer = (runtime?.stores.get("composer") as StoreApi<ComposerStore> | undefined) ?? useComposerStore;
+	const messages = (runtime?.stores.get("messages") as StoreApi<MessagesStore> | undefined) ?? useMessagesStore;
+	const sending = useStore(composer, state => state.sending);
+	const promptShown = useStore(messages, state => state.liveMessages.some(message => message.role === "user" && message.optimistic === true));
+	return sending || promptShown;
+}
+
+/** One hook per open tab, so the sidebar's hook count does not follow how many sessions are listed.
+ * The send flag drops when the request is accepted, before the session reports running. Hold the
+ * light only across that handoff; once the run is visible the hold must not outlive it. */
+function TabSendWatch({
+	tabId,
+	running,
+	onChange,
+}: {
+	tabId: string;
+	running: boolean;
+	onChange: (tabId: string, inFlight: boolean) => void;
+}) {
+	const inFlight = useTabSendInFlight(tabId);
+	const held = useRef(false);
+	useEffect(() => {
+		if (inFlight) {
+			held.current = true;
+			onChange(tabId, true);
+			return;
+		}
+		if (!held.current) return;
+		if (running) {
+			held.current = false;
+			onChange(tabId, false);
+			return;
+		}
+		const timer = setTimeout(() => {
+			held.current = false;
+			onChange(tabId, false);
+		}, 600);
+		return () => clearTimeout(timer);
+	}, [tabId, inFlight, running, onChange]);
+	return null;
+}
+/** Keeps a sweep painted for one exit pass after its run ends, then reports the settled state. */
+function SweepHold({
+	live,
+	children,
+}: {
+	live: Exclude<ProjectRun, "leaving"> | null;
+	children: (run: ProjectRun | null) => ReactNode;
+}) {
+	const [leaving, setLeaving] = useState(false);
+	const wasRunning = useRef(live === "running");
+	useEffect(() => {
+		const ended = wasRunning.current && live !== "running";
+		wasRunning.current = live === "running";
+		if (!ended) return;
+		setLeaving(true);
+		const timer = setTimeout(() => setLeaving(false), SWEEP_PASS_MS);
+		return () => clearTimeout(timer);
+	}, [live]);
+	return children(live === "running" ? "running" : leaving ? "leaving" : live);
+}
+
+
+/** One project's own row light. A live run wins over the outcome it has not been opened to see.
+ * Booting a restored tab (status "starting") is not a run: the sweep would flash on the first open.
+ * "leaving" keeps the sweep mounted after the run ends so it can travel back off the left edge. */
+function sessionRunState(
+	signal: TabSignalPresentation | null,
+	pending: boolean,
+	sent: boolean,
+): Exclude<ProjectRun, "leaving"> | null {
+	if (signal?.running || sent || (!signal && pending)) return "running";
+	if (signal?.color === "var(--omp-error)") return "failed";
+	if (signal?.color === "var(--omp-success)") return "done";
+	return null;
+}
 
 const STATUS_COLOR: Record<SessionInfo["status"], string> = {
 	complete: "var(--omp-success)",
@@ -277,6 +367,16 @@ export function Sidebar() {
 	const [projectSettings, setProjectSettings] = useState<WorkspaceGroup | null>(null);
 	const openTab = useTabsStore(s => s.openTab);
 	const tabs = useTabsStore(s => s.tabs);
+	const [sendsInFlight, setSendsInFlight] = useState<ReadonlyMap<string, boolean>>(() => new Map());
+	const noteSend = useCallback((tabId: string, inFlight: boolean) => {
+		setSendsInFlight(current => {
+			if ((current.get(tabId) ?? false) === inFlight) return current;
+			const next = new Map(current);
+			if (inFlight) next.set(tabId, true);
+			else next.delete(tabId);
+			return next;
+		});
+	}, []);
 	const activeTabId = useTabsStore(s => s.activeTabId);
 	const activeTab = tabs.find(tab => tab.id === activeTabId);
 	const tabGroups = useTabsStore(s => s.groups);
@@ -361,6 +461,7 @@ export function Sidebar() {
 	const openSessionPicker = useUiStore(s => s.openSessionPicker);
 	const pendingSkillReviews = usePendingSkillReviews();
 	const pendingTaskReviews = useSchedulerStore(state => state.snapshot?.reviewCount ?? 0);
+	const workingGlow = useUiStore(s => s.workingGlow);
 	const unreadNotices = useUnreadNoticeCount();
 
 	useEffect(() => {
@@ -822,7 +923,7 @@ export function Sidebar() {
 	const renderSessionRow = (spec: SessionRowSpec) => {
 		// Sessions open in a tab list this turn's agents under them (plan/24 §3.1).
 		const tab = tabForSession(spec.session);
-		if (!tab) return sessionRowElement(spec, null);
+		if (!tab) return <Fragment key={spec.session.path}>{sessionRowElement(spec, null)}</Fragment>;
 		const level = Math.min(spec.depth, 6);
 		const layout = {
 			offset: level * 14,
@@ -871,7 +972,9 @@ export function Sidebar() {
 		const tabSignal = sessionTabSignal(session);
 		const waiting = active && awaitingConfirmation;
 		const externalRunning = tabSignal === null && isSessionBusy(session);
-		const signalActive = waiting || tabSignal?.active === true || externalRunning;
+		const tab = tabForSession(session);
+		const sent = tab ? (sendsInFlight.get(tab.id) ?? false) : false;
+		const signalActive = waiting || tabSignal?.active === true || externalRunning || sent;
 		const signalLabel = waiting
 			? t("sidebar.signal.waiting")
 			: tabSignal
@@ -926,7 +1029,10 @@ export function Sidebar() {
 				: t("sidebar.subsessions.countWithAgents", { count: disclosure?.count ?? 0 });
 		const level = Math.min(spec.depth, 6);
 		const lineX = treeLineX;
+		const liveRun = sessionRunState(tabSignal, externalRunning, sent);
 		return (
+			<SweepHold live={liveRun}>
+			{run => (
 			<div
 				key={session.path}
 				role="button"
@@ -970,6 +1076,8 @@ export function Sidebar() {
 				data-session-kind={session.kind ?? "agent"}
 				data-session-depth={spec.depth > 0 ? spec.depth : undefined}
 				data-session-parent={spec.parentPath}
+				data-run={run ?? undefined}
+				data-glow={signalActive ? workingGlow : undefined}
 				style={level > 0 ? { paddingLeft: 8 + level * 14 } : undefined}
 				className={cx(
 					"omp-sidebar-session-row omp-color-fade group relative flex h-[30px] cursor-pointer items-center rounded-lg px-2 select-none",
@@ -1139,6 +1247,8 @@ export function Sidebar() {
 					)}
 				</span>
 			</div>
+			)}
+			</SweepHold>
 		);
 	};
 
@@ -1427,6 +1537,14 @@ export function Sidebar() {
 		"omp-pressable flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-[var(--omp-muted)] hover:bg-[var(--omp-selected-bg)] hover:text-[var(--omp-text)]";
 	return (
 		<>
+			{tabs.map(tab => (
+				<TabSendWatch
+					key={tab.id}
+					tabId={tab.id}
+					running={tabSignalPresentation(tab, tab.id === activeTabId && (isStreaming || isCompacting)).running}
+					onChange={noteSend}
+				/>
+			))}
 			<aside
 				className="omp-session-sidebar relative flex h-full shrink-0 flex-col border-r border-[var(--omp-border-muted)] bg-[var(--omp-sidebar-bg)]"
 				style={{ width: visibleSidebarWidth }}
